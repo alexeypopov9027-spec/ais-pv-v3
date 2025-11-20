@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>АИС «Путь возможностей» V3</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-title">
+      <h1>АИС «Путь возможностей» V3</h1>
+      <p>Мониторинг жизненного пути выпускников с ОВЗ (MVP, GitHub Pages)</p>
+    </div>
+    <div class="top-role">
+      <label for="roleSelect">Роль:</label>
+      <select id="roleSelect">
+        <option value="ministry">Министерство</option>
+        <option value="municipality">Муниципалитет</option>
+        <option value="school">Школа</option>
+        <option value="social">Соцработник</option>
+        <option value="spo">СПО (колледж)</option>
+        <option value="employment">Трудоустройство</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="sidebar">
+      <h2>Загрузка данных</h2>
+      <p class="hint">
+        Загрузите один или несколько файлов Excel в формате мастер-шаблона
+        (AIS_Шаблон_мастер_школа_муниципалитет.xlsx или демо).
+      </p>
+      <input id="fileInput" type="file" multiple accept=".xlsx,.xls" />
+      <button id="clearDataBtn" class="btn-secondary">Очистить данные</button>
+
+      <h2>Фильтры</h2>
+      <div class="filter-group">
+        <label for="municipalityFilter">Муниципалитет</label>
+        <select id="municipalityFilter">
+          <option value="">Все</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="schoolFilter">Школа</label>
+        <select id="schoolFilter">
+          <option value="">Все</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="socialFilter">Соцработник</label>
+        <select id="socialFilter">
+          <option value="">Все</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="statusFilter">Статус</label>
+        <select id="statusFilter">
+          <option value="">Все</option>
+          <option value="учится">Учится</option>
+          <option value="работает">Работает</option>
+          <option value="учится и работает">Учится и работает</option>
+          <option value="не учится и не работает">Не учится и не работает</option>
+        </select>
+      </div>
+      <button id="exportBtn" class="btn-primary">Выгрузить отфильтрованные данные в CSV</button>
+
+      <h2>Памятка по ролям</h2>
+      <div class="hint small">
+        <b>Школа</b> — вносит данные по своим выпускникам.<br />
+        <b>Муниципалитет</b> — объединяет файлы школ и анализирует территорию.<br />
+        <b>Соцработник</b> — ведёт сопровождение и журнал.<br />
+        <b>СПО</b> — подтверждает обучение выпускников.<br />
+        <b>Труд</b> — статус занятости, вакансии, потери работы.<br />
+        <b>Министерство</b> — видит всю область, принимает решения.
+      </div>
+    </section>
+
+    <section class="content">
+      <section class="role-panel">
+        <h2 id="roleTitle">Кабинет министерства</h2>
+        <p id="roleDesc" class="role-desc">
+          Министерство видит ситуацию по всей Московской области: карта, показатели, рейтинги муниципалитетов и школ, топ специальностей и профессий.
+        </p>
+      </section>
+
+      <section class="metrics">
+        <div class="metric-card">
+          <div class="metric-label">Всего выпускников в выборке</div>
+          <div class="metric-value" id="metricTotal">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Учится</div>
+          <div class="metric-value" id="metricStudy">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Работает</div>
+          <div class="metric-value" id="metricWork">0</div>
+        </div>
+        <div class="metric-card alert">
+          <div class="metric-label">Не учится и не работает (NEET)</div>
+          <div class="metric-value" id="metricNeet">0</div>
+        </div>
+      </section>
+
+      <section class="panels">
+        <div class="panel">
+          <h3>Псевдо «тепловая карта» по муниципалитетам</h3>
+          <p class="hint small">
+            Чем выше доля NEET, тем ярче цвет строки. Для промышленной версии сюда можно подключить настоящую геокарту Московской области.
+          </p>
+          <div id="heatmapContainer" class="heatmap-table"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Статус обучения / занятости (график)</h3>
+          <canvas id="statusChart"></canvas>
+        </div>
+      </section>
+
+      <section class="panels">
+        <div class="panel">
+          <h3>Список выпускников (отфильтрованный)</h3>
+          <div class="table-wrapper">
+            <table id="graduatesTable">
+              <thead>
+                <tr>
+                  <th>ФИО</th>
+                  <th>Муниципалитет</th>
+                  <th>Школа</th>
+                  <th>Год выпуска</th>
+                  <th>Статус</th>
+                  <th>Организация обучения</th>
+                  <th>Специальность</th>
+                  <th>Организация работы</th>
+                  <th>Профессия</th>
+                  <th>Соцработник</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Требуют внимания</h3>
+          <ul id="alertsList" class="alerts-list"></ul>
+          <p class="hint small">
+            Здесь отображаются выпускники без куратора и/или в статусе 
+            «не учится и не работает». Логика полностью в браузере, данные никуда не отправляются.
+          </p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer">
+    MVP V3 — версия для GitHub Pages. Данные обрабатываются только в браузере и не сохраняются на сервере.
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
